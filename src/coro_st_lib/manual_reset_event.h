@@ -8,26 +8,26 @@
 
 namespace coro_st
 {
-  class event
+  class manual_reset_event
   {
   public:
-    class [[nodiscard]] event_wait_task
+    class [[nodiscard]] manual_reset_event_wait_task
     {
-      friend class event;
+      friend class manual_reset_event;
 
       class [[nodiscard]] awaiter
       {
-        friend class event;
+        friend class manual_reset_event;
 
         context& ctx_;
         std::coroutine_handle<> parent_handle_;
-        event& evt_;
+        manual_reset_event& evt_;
         awaiter* next_waiting_{ nullptr };
         awaiter* prev_waiting_{ nullptr };
         std::optional<stop_callback<callback>> parent_stop_cb_;
 
       public:
-        awaiter(context& ctx, event& evt) noexcept :
+        awaiter(context& ctx, manual_reset_event& evt) noexcept :
           ctx_{ ctx },
           parent_handle_{},
           evt_{ evt },
@@ -45,10 +45,20 @@ namespace coro_st
           return false;
         }
 
-        void await_suspend(std::coroutine_handle<> handle) noexcept
+        bool await_suspend(std::coroutine_handle<> handle) noexcept
         {
           parent_handle_ = handle;
+          if (evt_.is_set_)
+          {
+            if (ctx_.get_stop_token().stop_requested())
+            {
+              ctx_.schedule_stopped();
+              return true;
+            }
+            return false;
+          }
           enqueue_wait_node();
+          return true;
         }
 
         constexpr void await_resume() const noexcept
@@ -62,6 +72,16 @@ namespace coro_st
 
         void start() noexcept
         {
+          if (evt_.is_set_)
+          {
+            if (ctx_.get_stop_token().stop_requested())
+            {
+              ctx_.schedule_stopped();
+              return;
+            }
+            ctx_.invoke_result_ready();
+            return;
+          }
           enqueue_wait_node();
         }
 
@@ -98,9 +118,9 @@ namespace coro_st
 
       struct [[nodiscard]] work
       {
-        event* evt_;
+        manual_reset_event* evt_;
 
-        work(event& evt) noexcept :
+        work(manual_reset_event& evt) noexcept :
           evt_{ &evt }
         {
         }
@@ -120,13 +140,13 @@ namespace coro_st
       work work_;
 
     public:
-      event_wait_task(event& evt) noexcept :
+      manual_reset_event_wait_task(manual_reset_event& evt) noexcept :
         work_{ evt }
       {
       }
 
-      event_wait_task(const event_wait_task&) = delete;
-      event_wait_task& operator=(const event_wait_task&) = delete;
+      manual_reset_event_wait_task(const manual_reset_event_wait_task&) = delete;
+      manual_reset_event_wait_task& operator=(const manual_reset_event_wait_task&) = delete;
 
       [[nodiscard]] work get_work() noexcept
       {
@@ -136,39 +156,39 @@ namespace coro_st
 
   private:
     using wait_list = cpp_util::intrusive_list<
-      event_wait_task::awaiter,
-      &event_wait_task::awaiter::next_waiting_,
-      &event_wait_task::awaiter::prev_waiting_>;
+      manual_reset_event_wait_task::awaiter,
+      &manual_reset_event_wait_task::awaiter::next_waiting_,
+      &manual_reset_event_wait_task::awaiter::prev_waiting_>;
 
     wait_list wait_list_;
+    bool is_set_{ false };
 
   public:
-    bool notify_one() noexcept
+    bool is_set() noexcept
     {
-      if (wait_list_.empty())
-      {
-        return false;
-      }
-      wait_list_.front()->on_event();
-      return true;
+      return is_set_;
     }
 
-    size_t notify_all() noexcept
+    void set() noexcept
     {
-      size_t count = 0;
+      is_set_ = true;
       // in a multithreaded solution where a lock is required
       // on the wait_list_, it might be more efficient to bulk
-      // schedule them rather than notify one by one in a loop
-      while (notify_one())
+      // schedule them rather than one by one
+      while (!wait_list_.empty())
       {
-        ++count;
+        wait_list_.front()->on_event();
       }
-      return count;
     }
 
-    [[nodiscard]] event_wait_task async_wait() noexcept
+    void reset() noexcept
     {
-      return event_wait_task{*this};
+      is_set_ = false;
+    }
+
+    [[nodiscard]] manual_reset_event_wait_task async_wait_manual_reset_event() noexcept
+    {
+      return manual_reset_event_wait_task{*this};
     }
   };
 }

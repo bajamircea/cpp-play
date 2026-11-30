@@ -663,14 +663,57 @@ associated test folder:
       - `co_await n.async_run(...)` returns void
       - to actually return something you need to pass to the
         relevan children a reference to a value preceeding `n.async_run(...)`
-- `event.h`
-  - `event`
-    - create one, pass it to several chains
-    - some chains `co_await evt.async_wait();`
-    - some (usually one) calls:
-      - `evt.notify_one()` to schedule one to resume
-        - returns `true` if one was scheduled, `false` if none was
+- NOTE: There can be all sort of events. For example Windows has events created with
+  `CreateEventW` that are used for communication between threads, specifically when
+  the OS APIs and the kernel are involved. The ones of interest here are the ones
+  working in the coroutine async environment that allow signaling between chains
+  without involving the OS kernel (hence with lower overhead).
+  But even here there could be all sort of events:
+  - pulse event
+    - is the first one that I implemented, and initially I called it just `event`
+    - you would create a event and pass it to multiple chains
+    - some chains can wait `co_await evt.async_wait_event()`
+    - some (usuall one chain) call(s):
+      - `evt.notify_one()` to schedule one waiting one to resume
       - `evt.notify_all()` to schedule all waiting to resume
+      - but these functions only wake up chain(s) that currently wait
+      - if there is no chain waiting when `evt.notify_one|all()` is called, then
+        when later a chain waits, it will block waiting
+      - often this is not desired behaviour, leading to loss of intended notifications
+        which requires additional tracking state, but this is problematic in a
+        multi-threaded environment where state access needs to be synchornized
+        with the event operations (which is why the Windows function `PulseEvent` was
+        deprecated), though note that codition variables use this mechanism, but it
+        works there because condition variables work with mutexes that can be used
+        to ensure that the state is manipulated in a thread safe manner
+  - the other option is to track if it was set and allows auto reset and
+    manual reset events
+- `manual_reset_event.h`
+  - `manual_reset_event`
+    - create one, pass it to several chains, usually two: a producer and a consumer
+    - the event can be set with `evt.set()` (usually by the producer)
+    - a consumer chain can wait for the event to be set using
+      `co_await evt.async_wait_manual_reset_event();`
+      - this returns immediatly if the event set, otherwise it suspends until the
+        event is set (or it is cancelled)
+    - the event has to be manually reset with `evt.reset()` (usually by the consumer)
+      to stop `co_await evt.async_wait_manual_reset_event();` from returning
+      immediately again
+    - the state of the event can be checked with `evt.is_set()`
+    - there is no constraint that there should be just two chains, but:
+      - obviously the chain blocked waiting can't set the event, but it can
+        do it at a later time
+      - if there is more than one chain blocked waiting when `evt.set()` is called,
+        then all the waiting chains are scheduled to continue
+- `auto_reset_event.h`
+  - `auto_reset_event`
+    - like `manual_reset_event` except that:
+      - the wait function is called `async_wait_auto_reset_event`
+      - when a waiting chain suspended in `co_await evt.async_wait_auto_reset_event();`
+        is scheduled to continue follwing a `evt.set()` from a different chain,
+        then it automatically resets the event
+      - if there is more than one chain blocked waiting when `evt.set()` is called,
+        then only one chain is scheduled to continue
 - `mutex.h`
   - `mutex`
     - motivation: using a locked `std::mutex` across a `co_await` is a
