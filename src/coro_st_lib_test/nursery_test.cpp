@@ -181,11 +181,11 @@ namespace
       });
       co_await coro_st::async_just_stopped();
     };
-    auto result = coro_st::run(
+    auto run_result = coro_st::run(
       n.async_run(
         async_initial_lambda()
       ));
-    ASSERT_FALSE(result.has_value());
+    ASSERT_FALSE(run_result.has_value());
   }
 
   TEST(nursery_stopped_spawn)
@@ -197,11 +197,11 @@ namespace
       });
       co_return;
     };
-    auto result = coro_st::run(
+    auto run_result = coro_st::run(
       n.async_run(
         async_initial_lambda()
       ));
-    ASSERT_FALSE(result.has_value());
+    ASSERT_FALSE(run_result.has_value());
   }
 
   // coro_st::co<void> async_nursery_does_not_compile()

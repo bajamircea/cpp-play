@@ -105,8 +105,8 @@ namespace
 
   TEST(run_stopped)
   {
-    auto result = coro_st::run(coro_st::async_just_stopped());
+    auto run_result = coro_st::run(coro_st::async_just_stopped());
 
-    ASSERT_FALSE(result.has_value());
+    ASSERT_FALSE(run_result.has_value());
   }
 } // anonymous namespace

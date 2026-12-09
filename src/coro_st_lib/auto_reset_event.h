@@ -11,7 +11,7 @@ namespace coro_st
   class auto_reset_event
   {
   public:
-    class [[nodiscard]] auto_reset_event_wait_task
+    class [[nodiscard]] wait_task
     {
       friend class auto_reset_event;
 
@@ -52,7 +52,7 @@ namespace coro_st
           {
             if (ctx_.get_stop_token().stop_requested())
             {
-              ctx_.schedule_stopped();
+              ctx_.invoke_stopped();
               return true;
             }
             evt_.is_set_ = false;
@@ -77,7 +77,7 @@ namespace coro_st
           {
             if (ctx_.get_stop_token().stop_requested())
             {
-              ctx_.schedule_stopped();
+              ctx_.invoke_stopped();
               return;
             }
             evt_.is_set_ = false;
@@ -143,13 +143,13 @@ namespace coro_st
       work work_;
 
     public:
-      auto_reset_event_wait_task(auto_reset_event& evt) noexcept :
+      wait_task(auto_reset_event& evt) noexcept :
         work_{ evt }
       {
       }
 
-      auto_reset_event_wait_task(const auto_reset_event_wait_task&) = delete;
-      auto_reset_event_wait_task& operator=(const auto_reset_event_wait_task&) = delete;
+      wait_task(const wait_task&) = delete;
+      wait_task& operator=(const wait_task&) = delete;
 
       [[nodiscard]] work get_work() noexcept
       {
@@ -159,15 +159,15 @@ namespace coro_st
 
   private:
     using wait_list = cpp_util::intrusive_list<
-      auto_reset_event_wait_task::awaiter,
-      &auto_reset_event_wait_task::awaiter::next_waiting_,
-      &auto_reset_event_wait_task::awaiter::prev_waiting_>;
+      wait_task::awaiter,
+      &wait_task::awaiter::next_waiting_,
+      &wait_task::awaiter::prev_waiting_>;
 
     wait_list wait_list_;
     bool is_set_{ false };
 
   public:
-    bool is_set() noexcept
+    bool is_set() const noexcept
     {
       return is_set_;
     }
@@ -186,9 +186,9 @@ namespace coro_st
       is_set_ = false;
     }
 
-    [[nodiscard]] auto_reset_event_wait_task async_wait_auto_reset_event() noexcept
+    [[nodiscard]] wait_task async_wait_auto_reset_event() noexcept
     {
-      return auto_reset_event_wait_task{*this};
+      return wait_task{*this};
     }
   };
 }

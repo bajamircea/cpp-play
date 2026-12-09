@@ -11,7 +11,7 @@ namespace coro_st
   class manual_reset_event
   {
   public:
-    class [[nodiscard]] manual_reset_event_wait_task
+    class [[nodiscard]] wait_task
     {
       friend class manual_reset_event;
 
@@ -52,7 +52,7 @@ namespace coro_st
           {
             if (ctx_.get_stop_token().stop_requested())
             {
-              ctx_.schedule_stopped();
+              ctx_.invoke_stopped();
               return true;
             }
             return false;
@@ -76,7 +76,7 @@ namespace coro_st
           {
             if (ctx_.get_stop_token().stop_requested())
             {
-              ctx_.schedule_stopped();
+              ctx_.invoke_stopped();
               return;
             }
             ctx_.invoke_result_ready();
@@ -140,13 +140,13 @@ namespace coro_st
       work work_;
 
     public:
-      manual_reset_event_wait_task(manual_reset_event& evt) noexcept :
+      wait_task(manual_reset_event& evt) noexcept :
         work_{ evt }
       {
       }
 
-      manual_reset_event_wait_task(const manual_reset_event_wait_task&) = delete;
-      manual_reset_event_wait_task& operator=(const manual_reset_event_wait_task&) = delete;
+      wait_task(const wait_task&) = delete;
+      wait_task& operator=(const wait_task&) = delete;
 
       [[nodiscard]] work get_work() noexcept
       {
@@ -156,15 +156,15 @@ namespace coro_st
 
   private:
     using wait_list = cpp_util::intrusive_list<
-      manual_reset_event_wait_task::awaiter,
-      &manual_reset_event_wait_task::awaiter::next_waiting_,
-      &manual_reset_event_wait_task::awaiter::prev_waiting_>;
+      wait_task::awaiter,
+      &wait_task::awaiter::next_waiting_,
+      &wait_task::awaiter::prev_waiting_>;
 
     wait_list wait_list_;
     bool is_set_{ false };
 
   public:
-    bool is_set() noexcept
+    bool is_set() const noexcept
     {
       return is_set_;
     }
@@ -186,9 +186,9 @@ namespace coro_st
       is_set_ = false;
     }
 
-    [[nodiscard]] manual_reset_event_wait_task async_wait_manual_reset_event() noexcept
+    [[nodiscard]] wait_task async_wait_manual_reset_event() noexcept
     {
-      return manual_reset_event_wait_task{*this};
+      return wait_task{*this};
     }
   };
 }

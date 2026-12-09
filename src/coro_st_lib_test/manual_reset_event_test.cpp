@@ -15,7 +15,7 @@ namespace
 {
   static_assert(
     coro_st::is_co_task<
-      coro_st::manual_reset_event::manual_reset_event_wait_task>);
+      coro_st::manual_reset_event::wait_task>);
 
   TEST(manual_reset_event_chain_root)
   {
@@ -181,11 +181,11 @@ namespace
   TEST(manual_reset_event_usage)
   {
       coro_st::manual_reset_event evt;
-      auto result = coro_st::run(
+      auto run_result = coro_st::run(
           coro_st::async_wait_all(
               async_event_consumer(evt),
               async_event_producer(evt)));
-      ASSERT_TRUE(result.has_value());
+      ASSERT_TRUE(run_result.has_value());
   }
 
   struct event_usage_data2

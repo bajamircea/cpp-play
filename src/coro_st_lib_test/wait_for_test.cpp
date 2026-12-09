@@ -114,8 +114,8 @@ namespace
 
   TEST(wait_for_inside_co)
   {
-    auto result = coro_st::run(async_some_wait()).value();
-    ASSERT_FALSE(result.has_value());
+    auto run_result = coro_st::run(async_some_wait()).value();
+    ASSERT_FALSE(run_result.has_value());
   }
 
   TEST(wait_for_tree)
@@ -149,10 +149,10 @@ namespace
 
   TEST(wait_for_stopped)
   {
-    auto result = coro_st::run(coro_st::async_wait_for(
+    auto run_result = coro_st::run(coro_st::async_wait_for(
       coro_st::async_just_stopped(),
       std::chrono::hours(24)));
-    ASSERT_FALSE(result.has_value());
+    ASSERT_FALSE(run_result.has_value());
   }
 
   // coro_st::co<void> async_wait_for_does_not_compile()

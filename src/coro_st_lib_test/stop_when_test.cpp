@@ -150,10 +150,10 @@ namespace
 
   TEST(stop_when_stopped1)
   {
-    auto result = coro_st::run(coro_st::async_stop_when(
+    auto run_result = coro_st::run(coro_st::async_stop_when(
       coro_st::async_just_stopped(),
       coro_st::async_suspend_forever()));
-    ASSERT_FALSE(result.has_value());
+    ASSERT_FALSE(run_result.has_value());
   }
 
   // For some reason that triggers what I believe to be a false positive

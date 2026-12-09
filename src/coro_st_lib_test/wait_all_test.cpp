@@ -106,10 +106,10 @@ namespace
 
   TEST(wait_all_stopped)
   {
-    auto result = coro_st::run(coro_st::async_wait_all(
+    auto run_result = coro_st::run(coro_st::async_wait_all(
       coro_st::async_suspend_forever(),
       coro_st::async_just_stopped()));
-    ASSERT_FALSE(result.has_value());
+    ASSERT_FALSE(run_result.has_value());
   }
 
   // coro_st::co<void> async_wait_any_does_not_compile()

@@ -27,7 +27,7 @@ namespace coro_st
           mutex& mtx_;
           explicit scoped_lock(mutex& mtx) noexcept : mtx_{ mtx }
           {
-            assert(mtx_.locked_);
+            assert(mtx_.is_locked_);
           }
 
         public:
@@ -69,14 +69,14 @@ namespace coro_st
         bool await_suspend(std::coroutine_handle<> handle) noexcept
         {
           parent_handle_ = handle;
-          if (!mtx_.locked_)
+          if (!mtx_.is_locked_)
           {
             if (ctx_.get_stop_token().stop_requested())
             {
               ctx_.invoke_stopped();
               return true;
             }
-            mtx_.locked_ = true;
+            mtx_.is_locked_ = true;
             return false;
           }
           enqueue_wait_node();
@@ -95,14 +95,14 @@ namespace coro_st
 
         void start() noexcept
         {
-          if (!mtx_.locked_)
+          if (!mtx_.is_locked_)
           {
             if (ctx_.get_stop_token().stop_requested())
             {
               ctx_.invoke_stopped();
               return;
             }
-            mtx_.locked_ = true;
+            mtx_.is_locked_ = true;
             ctx_.invoke_result_ready();
             return;
           }
@@ -185,28 +185,28 @@ namespace coro_st
       &mutex_lock_task::awaiter::prev_waiting_>;
 
     wait_list wait_list_;
-    bool locked_{false};
+    bool is_locked_{ false };
 
     void unlock() noexcept
     {
-      assert(locked_);
+      assert(is_locked_);
       if (wait_list_.empty())
       {
-        locked_ = false;
+        is_locked_ = false;
         return;
       }
       wait_list_.front()->on_event();
     }
 
 public:
+    bool is_locked() const noexcept
+    {
+      return is_locked_;
+    }
+
     [[nodiscard]] mutex_lock_task async_lock() noexcept
     {
       return mutex_lock_task{*this};
-    }
-
-    bool is_locked() const noexcept
-    {
-      return locked_;
     }
   };
 }

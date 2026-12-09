@@ -718,9 +718,9 @@ associated test folder:
   - `mutex`
     - motivation: using a locked `std::mutex` across a `co_await` is a
       problem if another coroutine in the same appartment thread tries
-      to also lock it, it willl block that thread until the initial
+      to also lock it, it will block that thread until the initial
       coroutine resumes and unlocks it; in a single threaded case there
-      is no other thread to reasume the initial coroutine leading to
+      is no other thread to resume the initial coroutine leading to
       deadlock, but even if using a thread pool of N available threads,
       a blocking thread reduces the available threads to N - 1.
     - create one, pass it to several chains
